@@ -81,13 +81,13 @@
 
                 <div class="flex shrink-0 items-center gap-2 sm:gap-4">
                     <a href="{{ route('klien.pesanan.index') }}"
-                        class="hidden items-center gap-1.5 rounded-lg border border-success px-3 py-1.5 gpa-meta-lg text-white transition-colors hover:bg-white/10 md:inline-flex">
+                        class="hidden h-9 w-32 items-center justify-center gap-1.5 rounded-lg border border-success px-3 gpa-meta-lg font-semibold text-white transition-colors hover:bg-white/10 md:inline-flex">
                         <x-gpa.icon name="package" class="h-3.5 w-3.5" />
                         PO Tracking
                     </a>
 
                     <a href="{{ route('klien.keranjang') }}"
-                        class="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 text-ink shadow-pop transition-colors hover:bg-accent-deep">
+                        class="inline-flex h-9 w-32 items-center justify-center gap-1.5 rounded-lg bg-accent px-3 gpa-meta-lg font-semibold text-ink shadow-pop transition-colors hover:bg-accent-deep">
                         <x-gpa.icon name="cart" class="h-3.5 w-3.5 text-ink" />
                         <span class="hidden sm:inline">Keranjang PO</span>
                         <span class="sm:hidden">PO</span>

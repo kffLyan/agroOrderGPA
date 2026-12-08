@@ -104,6 +104,34 @@ class DashboardController extends Controller
 
         $harvestPercent = $targetKg > 0 ? min(100.0, ($totalKgHarvest / $targetKg) * 100) : 0.0;
 
+        // 4b. On-Time In-Full (OTIF) untuk pengiriman selesai bulan ini.
+        // Sampel hanya mencakup pesanan dengan tanggal target dan waktu tiba tercatat.
+        // Tepat waktu = tiba pada atau sebelum tanggal target; lengkap = SELESAI tanpa retur.
+        $deliveredShipments = Order::with('items')
+            ->where('user_id', $user->id)
+            ->whereIn('status', ['SELESAI', 'SELESAI_CATATAN'])
+            ->whereNotNull('target_delivery_date')
+            ->whereNotNull('arrival_time')
+            ->where('arrival_time', '>=', $monthStart)
+            ->get();
+
+        $otifSampleCount = $deliveredShipments->count();
+        $otifOnTimeCount = 0;
+        $otifInFullCount = 0;
+        $otifCompliantCount = 0;
+
+        foreach ($deliveredShipments as $shipment) {
+            $isOnTime = $shipment->arrival_time->lte($shipment->target_delivery_date->copy()->endOfDay());
+            $isInFull = $shipment->status === 'SELESAI'
+                && $shipment->items->sum(fn ($item) => (float) $item->returned_weight) <= 0;
+
+            $otifOnTimeCount += $isOnTime ? 1 : 0;
+            $otifInFullCount += $isInFull ? 1 : 0;
+            $otifCompliantCount += ($isOnTime && $isInFull) ? 1 : 0;
+        }
+
+        $otifPercent = $otifSampleCount > 0 ? ($otifCompliantCount / $otifSampleCount) * 100 : null;
+
         // 5. Tagihan & Faktur Ringkasan (Pemberitahuan)
         $latestInvoice = Invoice::where('user_id', $user->id)
             ->whereIn('status', ['UNPAID', 'PARTIAL', 'OVERDUE'])
@@ -202,12 +230,11 @@ class DashboardController extends Controller
         // 10. Format View Models (Prinsip MVC: Controller mengolah Logika & Transformasi Data)
         $contractNumber = $contract ? $contract->contract_number : ($isContractClient ? ('CTR-B2B-' . str_pad($user->id, 4, '0', STR_PAD_LEFT)) : 'REGULER-HARIAN');
         $dockName = 'DOCK UTAMA — ' . ($user->company_name ?: ($user->name ?: 'KLIEN GPA'));
-        $creditBarWidth = max(0, min(100, $creditPercent)) . '%';
 
         $ordersTable = $recentOrders->map(function ($order) {
             $orderedKg = (float) $order->items->sum('ordered_qty');
             $commodities = $order->items->map(function ($item) {
-                return ($item->product?->name ?: 'Komoditas') . ' (' . number_format($item->ordered_qty, 0, ',', '.') . ' kg)';
+                return $item->product?->name ?: 'Komoditas';
             })->filter()->join(', ');
 
             $statusLabel = match ($order->status) {
@@ -293,7 +320,6 @@ class DashboardController extends Controller
             'pendingContract'      => $pendingContract,
             'contractNumber'       => $contractNumber,
             'dockName'             => $dockName,
-            'creditBarWidth'       => $creditBarWidth,
             'syncedAt'             => Carbon::now(),
             'creditLimit'          => $creditLimit,
             'availableCredit'      => $availableCredit,
@@ -304,6 +330,10 @@ class DashboardController extends Controller
             'totalKgHarvest'       => $totalKgHarvest,
             'targetKg'             => $targetKg,
             'harvestPercent'       => $harvestPercent,
+            'otifPercent'          => $otifPercent,
+            'otifSampleCount'      => $otifSampleCount,
+            'otifOnTimeCount'      => $otifOnTimeCount,
+            'otifInFullCount'      => $otifInFullCount,
             'commodityBreakdown'   => $commodityBreakdown,
             'latestInvoice'        => $latestInvoice,
             'inTransitOrder'       => $inTransitOrder,

@@ -1,0 +1,41 @@
+services:
+  app:
+    build: .
+    container_name: app_service
+    ports:
+      - "1500:8000"
+    volumes:
+      - ".:/var/www/html"
+    environment:
+      - DB_CONNECTION=mysql
+      - DB_HOST=mysql
+      - DB_PORT=3306
+      - DB_DATABASE=db_gpa
+      - DB_USERNAME=root
+      - DB_PASSWORD=
+      - SESSION_DRIVER=file
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  mysql:
+    image: mysql:5.7
+    container_name: mysql_service
+    environment:
+      MYSQL_DATABASE: db_gpa
+      MYSQL_USER: root
+      MYSQL_PASSWORD:
+      MYSQL_ROOT_PASSWORD:
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping --host=127.0.0.1 --user=root --password= --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+volumes:
+  mysql_data:

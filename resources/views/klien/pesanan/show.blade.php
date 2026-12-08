@@ -74,7 +74,7 @@
                         </span>
                     </div>
                     <p class="gpa-body text-ink-body">
-                        Dipesan pada {{ $order->created_at->format('d F Y, H:i') }} WIB &bull; Sumber: {{ $order->order_source }}
+                        Dipesan pada {{ $order->created_at->format('d F Y, H:i') }} WIB
                     </p>
                 </div>
 
@@ -269,7 +269,7 @@
                             @endif
                         </div>
                         <h2 class="font-sans text-base font-bold text-white sm:text-lg">
-                            Pesanan Selesai &amp; Serah Terima Tuntas di Dock Penerima
+                            Pesanan Selesai &amp; Telah Diterima
                         </h2>
                         <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-white/90">
                             <span>PIC Penerima: <strong class="text-accent">{{ $order->received_by_name ?: 'Staf Receiving Klien' }}</strong></span>
@@ -290,9 +290,9 @@
                 <div class="flex shrink-0 flex-wrap items-center gap-2 sm:self-center">
                     @if ($order->pod_photo_asset_url)
                         <button type="button" @click="document.getElementById('pod-section')?.scrollIntoView({ behavior: 'smooth' })"
-                            class="inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2.5 font-sans text-xs font-extrabold uppercase tracking-wider text-ink shadow-md transition-transform hover:scale-105 hover:bg-accent-deep">
+                            class="inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2.5 font-sans text-xs font-bold uppercase tracking-wider text-ink shadow-md transition-transform hover:scale-105 hover:bg-accent-deep">
                             <x-gpa.icon name="shield" class="h-4 w-4 text-ink" />
-                            Lihat Bukti PoD
+                            Lihat POD
                         </button>
                     @endif
                     @if ($isPaymentVerified)
@@ -407,12 +407,11 @@
 
         {{-- 5 Tahap Visual Tracking Pipeline --}}
         <section class="gpa-card flex flex-col gap-4 p-5 lg:p-6">
-            <div class="flex items-center justify-between border-b border-line-hair pb-3">
+            <div class="flex items-center justify-between pb-3">
                 <div class="flex items-center gap-2">
                     <x-gpa.icon name="truck" class="h-5 w-5 text-success-deep" />
-                    <h2 class="font-sans text-base font-bold text-ink">Pelacakan Alur Operasional (5 Tahap)</h2>
+                    <h2 class="font-sans text-base font-bold text-ink">Pelacakan Alur Operasional</h2>
                 </div>
-                <span class="text-xs font-semibold text-ink-quiet">SLA Standar Cold-Chain GPA</span>
             </div>
 
             <ol class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
@@ -448,10 +447,10 @@
                     </div>
 
                     <p class="font-sans text-xs font-bold leading-4 {{ $s1 === 'pending' ? 'text-ink-quiet' : 'text-ink' }}">
-                        PO Diajukan Mandiri
+                        PO Diajukan
                     </p>
                     <p class="text-[11px] leading-4 text-ink-body">
-                        Pesanan tercatat pada sistem portal web GPA.
+                        Pesanan tercatat melalui portal GPA.
                     </p>
                 </li>
 
@@ -487,10 +486,10 @@
                     </div>
 
                     <p class="font-sans text-xs font-bold leading-4 {{ $s2 === 'pending' ? 'text-ink-quiet' : 'text-ink' }}">
-                        Verifikasi &amp; Kunci Kuota
+                        PO Diverifikasi
                     </p>
                     <p class="text-[11px] leading-4 text-ink-body">
-                        {{ $order->verifier ? "Diverifikasi oleh Sekretaris: {$order->verifier->name}" : 'Menunggu review dokumen dan stok bebas.' }}
+                        {{ $order->verifier ? "Diverifikasi oleh {$order->verifier->name}" : 'Menunggu review dokumen dan stok bebas.' }}
                     </p>
                 </li>
 
@@ -530,9 +529,9 @@
                     </p>
                     <p class="text-[11px] leading-4 text-ink-body">
                         {{ in_array($order->status, ['LUNAS', 'SIAP_KIRIM', 'DALAM_PENGIRIMAN', 'SELESAI', 'SELESAI_CATATAN'])
-                            ? ($isB2b ? 'Fasilitas kredit TOP 30 Hari aktif. Surat jalan diterbitkan langsung tanpa menunggu bayar di muka.' : 'Pembayaran telah disetujui lunas oleh kasir/sekretariat GPA.')
-                            : ($hasPendingProof 
-                                ? 'Bukti transfer telah dikirim ke Sekretaris. Menunggu pencocokan mutasi kas bank.'
+                            ? ($isB2b ? 'Kredit TOP 30 Hari aktif. Surat jalan dapat diterbitkan tanpa pembayaran di muka.' : 'Pembayaran telah disetujui lunas.')
+                            : ($hasPendingProof
+                                ? 'Bukti transfer telah dikirim. Menunggu pencocokan mutasi kas bank.'
                                 : ($order->invoice ? ($isB2b ? "Faktur #{$order->invoice->invoice_number} terbit dengan fasilitas tempo TOP 30 Hari." : "Faktur #{$order->invoice->invoice_number} terbit. Menunggu pembayaran transfer.") : 'Menunggu penerbitan invoice resmi oleh Sekretaris.')) }}
                     </p>
                 </li>
@@ -572,7 +571,7 @@
                         Surat Jalan &amp; Armada
                     </p>
                     <p class="text-[11px] leading-4 text-ink-body">
-                        {{ $order->surat_jalan_number ? ("Surat Jalan {$order->surat_jalan_number} diterbitkan" . ($order->driver ? " (Supir: {$order->driver->name}" . ($order->vehicle_plate_number ? " • {$order->vehicle_plate_number}" : '') . ")" : ' oleh Sekretaris.')) : 'Surat jalan diterbitkan setelah pembayaran lunas.' }}
+                        {{ $order->surat_jalan_number ? (($order->driver ? " Supir: {$order->driver->name}" . ($order->vehicle_plate_number ? " • {$order->vehicle_plate_number}" : '') . "" : '')) : 'Surat jalan diterbitkan setelah pembayaran lunas.' }}
                     </p>
                 </li>
 
@@ -611,7 +610,7 @@
                         Pengiriman &amp; Serah Terima
                     </p>
                     <p class="text-[11px] leading-4 text-ink-body">
-                        {{ $order->received_by_name ? "Diterima oleh: {$order->received_by_name}" : 'Penerimaan di dock klien, bukti foto digital & serah terima.' }}
+                        {{ $order->received_by_name ? "Diterima oleh  {$order->received_by_name}" : 'Penerimaan di dock klien, bukti foto digital & serah terima.' }}
                     </p>
                 </li>
             </ol>
@@ -636,10 +635,10 @@
                             <thead>
                                 <tr class="border-b border-line-hair bg-surface-muted text-xs font-bold uppercase text-ink-body">
                                     <th class="px-4 py-3">Komoditas</th>
-                                    <th class="px-4 py-3 text-right">Kuantitas PO</th>
+                                    <th class="px-4 py-3 text-right">Kuantitas</th>
                                     <th class="px-4 py-3 text-right">Harga Satuan</th>
                                     <th class="px-4 py-3 text-right">Subtotal</th>
-                                    <th class="px-4 py-3 text-right">Retur / Selisih</th>
+                                    <th class="px-4 py-3 text-right">Retur</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-line-hair/60 text-sm">
@@ -686,7 +685,7 @@
                                 </tr>
                                 <tr>
                                     <td colspan="4" class="px-4 py-2 text-right text-xs text-ink-body">
-                                        Biaya Distribusi Logistik (Armada Chiller):
+                                        Biaya Distribusi Logistik:
                                     </td>
                                     <td class="px-4 py-2 text-right font-semibold text-xs text-ink">
                                         {{ (float) $order->shipping_cost > 0 ? $rupiah($order->shipping_cost) : 'Rp 0 (Bebas Ongkir)' }}
@@ -702,7 +701,7 @@
                                 </tr>
                                 <tr class="border-t border-line-hair bg-surface-muted/60">
                                     <td colspan="4" class="px-4 py-3 text-right font-bold text-ink">
-                                        Total Tagihan (Grand Total):
+                                        Total Tagihan:
                                     </td>
                                     <td class="px-4 py-3 text-right font-extrabold text-lg text-ink">
                                         {{ $rupiah($order->grand_total) }}
@@ -777,7 +776,7 @@
             <div class="flex flex-col gap-6">
                 {{-- Data Armada & Surat Jalan --}}
                 <section class="gpa-card flex flex-col gap-3 p-5">
-                    <h2 class="flex items-center gap-2 font-sans text-sm font-bold text-ink border-b border-line-hair pb-2">
+                    <h2 class="flex items-center gap-2 font-sans text-sm font-bold text-ink pb-2">
                         <x-gpa.icon name="truck" class="h-4 w-4 text-success-deep" />
                         Logistik &amp; Surat Jalan
                     </h2>
@@ -792,15 +791,15 @@
                             <dd class="font-semibold text-ink">{{ $order->driver ? $order->driver->name : 'Dalam Penugasan' }}</dd>
                         </div>
                         <div class="flex justify-between">
-                            <dt class="text-ink-body">Nomor Plat Armada:</dt>
+                            <dt class="text-ink-body">No. Plat:</dt>
                             <dd class="font-semibold text-ink">{{ $order->vehicle_plate_number ?: '-' }}</dd>
                         </div>
                         <div class="flex justify-between">
-                            <dt class="text-ink-body">Target Tiba:</dt>
+                            <dt class="text-ink-body">Estimasi Tiba:</dt>
                             <dd class="font-semibold text-ink">{{ $order->target_delivery_date ? $order->target_delivery_date->format('d M Y') : '-' }}</dd>
                         </div>
-                        <div class="flex flex-col gap-1 border-t border-line-hair/60 pt-2">
-                            <dt class="text-ink-body">Alamat / Dock Bongkar Muat:</dt>
+                        <div class="flex flex-col gap-1 pt-2">
+                            <dt class="text-ink-body">Alamat:</dt>
                             <dd class="font-medium text-ink">{{ $order->delivery_address }}</dd>
                         </div>
                     </dl>
@@ -809,24 +808,24 @@
                 {{-- Bukti Serah Terima / PoD (Jika sudah tersedia) --}}
                 @if ($order->pod_photo_url || $order->received_by_name || in_array($order->status, ['SELESAI', 'SELESAI_CATATAN']))
                     <section id="pod-section" class="gpa-card flex flex-col gap-3 p-5 scroll-mt-20">
-                        <div class="flex items-center justify-between border-b border-line-hair pb-2">
+                        <div class="flex items-center justify-between pb-2">
                             <h2 class="flex items-center gap-2 font-sans text-sm font-bold text-ink">
                                 <x-gpa.icon name="check-circle" class="h-4 w-4 text-success-deep" />
-                                Bukti Serah Terima (Proof of Delivery / PoD)
+                                Bukti Serah Terima
                             </h2>
                             <span class="rounded bg-accent/40 px-2 py-0.5 text-[9px] font-bold text-success-deep uppercase">
-                                Sah &bull; Valid
+                                Valid
                             </span>
                         </div>
 
                         <dl class="flex flex-col gap-2 text-xs">
                             <div class="flex justify-between">
-                                <dt class="text-ink-body">Penerima Dock / PIC:</dt>
+                                <dt class="text-ink-body">Penerima:</dt>
                                 <dd class="font-bold text-ink">{{ $order->received_by_name ?: 'PIC Receiving Dock' }}</dd>
                             </div>
                             @if ($order->arrival_time)
                                 <div class="flex justify-between">
-                                    <dt class="text-ink-body">Waktu Serah Terima:</dt>
+                                    <dt class="text-ink-body">Waktu Diterima:</dt>
                                     <dd class="font-semibold text-ink">{{ $order->arrival_time->format('d M Y, H:i') }} WIB</dd>
                                 </div>
                             @endif
@@ -838,7 +837,7 @@
 
                         @if ($order->pod_dock_photo_url)
                             <div class="mt-2 flex flex-col gap-1.5">
-                                <span class="text-[10px] font-semibold text-ink-quiet uppercase">Bukti Penurunan Barang / Muatan Dock:</span>
+                                <span class="text-[10px] font-semibold text-ink-quiet uppercase">Bukti Penurunan Barang:</span>
                                 <div class="group relative block overflow-hidden rounded-xl border border-line-soft bg-surface-shell cursor-pointer"
                                     @click="podModalOpen = true">
                                     <img src="{{ $order->pod_dock_photo_url }}" alt="Bukti Penurunan Barang"
@@ -852,7 +851,7 @@
                                     </div>
                                 </div>
                                 <div class="flex items-center justify-between text-[11px] text-ink-body">
-                                    <span>Dokumentasi bongkar muatan di lokasi serah terima</span>
+                                    <span>Dokumentasi bongkar muatan</span>
                                     <a href="{{ $order->pod_dock_photo_url }}" target="_blank"
                                         class="font-semibold text-success-deep hover:underline">
                                         Buka di Tab Baru &rarr;
@@ -869,7 +868,7 @@
 
                 {{-- Status Pembayaran --}}
                 <section class="gpa-card flex flex-col gap-3 p-5">
-                    <h2 class="flex items-center gap-2 font-sans text-sm font-bold text-ink border-b border-line-hair pb-2">
+                    <h2 class="flex items-center gap-2 font-sans text-sm font-bold text-ink pb-2">
                         <x-gpa.icon name="wallet" class="h-4 w-4 text-success-deep" />
                         Status Pembayaran
                     </h2>

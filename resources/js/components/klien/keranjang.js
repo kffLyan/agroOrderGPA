@@ -120,9 +120,7 @@ export default function clientCart(commodities = [], demoLines = [], defaults = 
 
             let packagingText = entry.packaging;
             if (!packagingText || String(packagingText).includes('undefined')) {
-                const pkg = item.packaging || `Krat Plastik Higienis 10 kg`;
-                const orig = item.origin || 'Lembang';
-                packagingText = `${pkg} • Origin: ${orig}`;
+                const pkg = item.packaging || `Krat Plastik 10 kg`;
             }
 
             return {
@@ -189,7 +187,7 @@ export default function clientCart(commodities = [], demoLines = [], defaults = 
         },
 
         bufferState(line) {
-            return line.qty > (line.stock ?? 0) ? 'MELEBIHI' : 'TERPENUHI';
+            return line.qty > (line.stock ?? 0) ? 'Melebihi stok' : 'Tersedia';
         },
 
         totalWeight() {

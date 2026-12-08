@@ -34,15 +34,15 @@
         $statusText = match ($inv->status) {
             'UNPAID'   => $hasRejectedProof ? 'Bukti Bayar Ditolak' : ($hasPendingProof ? 'Menunggu Verifikasi Pembayaran' : 'Menunggu Pembayaran'),
             'PARTIAL'  => 'Dibayar Sebagian',
-            'PAID'     => 'Lunas Terverifikasi',
+            'PAID'     => 'Lunas',
             'OVERDUE'  => 'Melewati Jatuh Tempo',
             default    => $inv->status,
         };
 
         $statusTone = match ($inv->status) {
-            'UNPAID'   => $hasRejectedProof ? 'danger' : 'warning',
+            'UNPAID'   => $hasRejectedProof ? 'danger' : ($hasPendingProof ? 'info' : 'warning'),
             'PARTIAL'  => 'warning',
-            'PAID'     => 'accent',
+            'PAID'     => 'success',
             'OVERDUE'  => 'warning',
             default    => 'muted',
         };
@@ -93,11 +93,11 @@
                 'row_tone'          => $isPaid ? 'plain' : 'active',
                 'tempo_days'        => 30,
                 'sj_count'          => $inv->orders ? $inv->orders->count() : 0,
-                'netto_net_label'   => number_format($totalNetto, 1, ',', '.') . ' kg Netto Sah',
+                'netto_net_label'   => number_format($totalNetto, 1, ',', '.') . ' kg Netto',
                 'subtotal_label'    => 'Rp ' . number_format($inv->subtotal_amount ?: $inv->grand_total, 0, ',', '.'),
-                'ppn_label'         => $taxAmount > 0 ? 'PPN (11%)' : 'PPN DTP Hasil Pertanian (0%)',
+                'ppn_label'         => $taxAmount > 0 ? 'PPN (11%)' : 'PPN (0%)',
                 'ppn_value'         => $taxAmount > 0 ? ('Rp ' . number_format($taxAmount, 0, ',', '.')) : 'Bebas PPN',
-                'credit_label'      => 'Penyesuaian Mutu / Retur',
+                'credit_label'      => 'Retur',
                 'credit_value'      => '- Rp 0',
                 'grand_total_label' => 'Rp ' . number_format($inv->grand_total, 0, ',', '.'),
             'attachments'       => $attachments,
@@ -145,15 +145,8 @@
         <section class="gpa-card flex flex-col gap-3 p-5 lg:flex-row lg:items-center lg:justify-between lg:p-6 ring-1 ring-line-hair shadow-sub">
             <div class="flex min-w-0 flex-col gap-2">
                 <div class="flex flex-wrap items-center gap-3">
-                    <h1 class="gpa-section-title text-ink">Pusat Dokumen &amp; Faktur Konsolidasi</h1>
-                    <span
-                        class="rounded-full bg-accent px-2.5 py-0.5 text-[10px] font-bold uppercase leading-3 tracking-[0.1em] text-ink ring-1 ring-inset ring-accent">
-                        Faktur Resmi &amp; Berita Acara
-                    </span>
+                    <h1 class="gpa-section-title text-ink">Pusat Dokumen</h1>
                 </div>
-                <p class="max-w-[56rem] text-sm leading-5 text-ink-body">
-                    Arsip digital dokumen penagihan bulanan, faktur pajak, dan surat jalan penimbangan sah PT Green Pasundan Agriculture.
-                </p>
             </div>
 
             <div class="flex shrink-0 flex-wrap items-center gap-2">
@@ -239,7 +232,7 @@
             <article class="gpa-card flex flex-col justify-between gap-3 p-4">
                 <div class="flex items-start justify-between gap-2">
                     <h2 class="gpa-micro-bold uppercase text-ink-body">
-                        {{ $isB2b ? 'Sisa Plafon Kredit B2B' : 'Skema Penagihan' }}
+                        {{ $isB2b ? 'Sisa Kredit' : 'Skema Penagihan' }}
                     </h2>
                     <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-accent/50 text-ink">
                         <x-gpa.icon name="wallet" class="h-3.5 w-3.5" />
@@ -273,7 +266,7 @@
         {{-- ------------------------------------------------------------------ --}}
         {{-- Filter arsip dokumen + periode rekap --}}
         {{-- ------------------------------------------------------------------ --}}
-        <section class="grid gap-3 border-b border-line-soft pb-3 sm:grid-cols-2 sm:items-end">
+        <section class="grid gap-3 pb-3 sm:grid-cols-2 sm:items-end">
             <label class="flex min-w-0 flex-col gap-1">
                 <span class="gpa-meta-lg text-ink-body">Kategori Faktur:</span>
                 <select x-model="tab" @change="selectTab($event.target.value)"
@@ -309,9 +302,8 @@
                     <x-gpa.icon name="invoice" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink" />
                     <div class="flex min-w-0 flex-col">
                         <h2 class="gpa-section-title text-ink" x-text="archiveLabel()">
-                            {{ $tabs[0]['label'] }}
+                            Faktur Gabungan
                         </h2>
-                        <p class="gpa-meta-lg text-ink-body">Menampilkan tagihan periodik berlisensi resmi GPA Finance</p>
                         <p x-cloak x-show="tabNotice()" x-text="tabNotice()" class="pt-1 text-[9px] font-semibold uppercase leading-3 tracking-[0.12em] text-ink-quiet"></p>
                     </div>
                 </div>
@@ -333,14 +325,14 @@
 
             <div class="hidden md:block gpa-scroll-x">
                 <table class="w-full border-collapse">
-                    <caption class="sr-only">Daftar faktur konsolidasi tempo bulanan beserta netto riil, jatuh tempo, dan status pembayaran</caption>
+                    <caption class="sr-only">Daftar tagihan bulanan, bobot netto, dan status pembayaran</caption>
                     <thead>
                         <tr class="border-b border-line-soft bg-surface-pill">
-                            <th scope="col" class="w-[3.25rem] px-4 py-3 text-left gpa-micro-bold uppercase tracking-[0.45px] text-ink-body">No</th>
-                            <th scope="col" class="w-[8.5rem] px-4 py-3 text-left gpa-micro-bold uppercase tracking-[0.45px] text-ink-body">No. Faktur / Tanggal</th>
-                            <th scope="col" class="w-[7.5rem] px-4 py-3 text-left gpa-micro-bold uppercase tracking-[0.45px] text-ink-body">Periode &amp; Dokumen</th>
-                            <th scope="col" class="w-[6.25rem] px-4 py-3 text-right gpa-micro-bold uppercase tracking-[0.45px] text-ink-body">Bobot Netto</th>
-                            <th scope="col" class="w-[7rem] px-4 py-3 text-right gpa-micro-bold uppercase tracking-[0.45px] text-ink-body">Total Nilai (Rp)</th>
+                            <th scope="col" class="w-[3.25rem] px-4 py-3 text-left gpa-micro-bold uppercase tracking-[0.45px] text-ink-body">No.</th>
+                            <th scope="col" class="w-[8.5rem] px-4 py-3 text-left gpa-micro-bold uppercase tracking-[0.45px] text-ink-body">Nomor Faktur</th>
+                            <th scope="col" class="w-[7.5rem] px-4 py-3 text-left gpa-micro-bold uppercase tracking-[0.45px] text-ink-body">Periode</th>
+                            <th scope="col" class="w-[6.25rem] px-4 py-3 text-right gpa-micro-bold uppercase tracking-[0.45px] text-ink-body">Berat Netto</th>
+                            <th scope="col" class="w-[7rem] px-4 py-3 text-right gpa-micro-bold uppercase tracking-[0.45px] text-ink-body">Total</th>
                             <th scope="col" class="w-[6.5rem] px-4 py-3 text-left gpa-micro-bold uppercase tracking-[0.45px] text-ink-body">Jatuh Tempo</th>
                             <th scope="col" class="w-[10rem] px-4 py-3 text-left gpa-micro-bold uppercase tracking-[0.45px] text-ink-body">Status Pembayaran</th>
                             <th scope="col" class="w-[9rem] px-4 py-3 text-center gpa-micro-bold uppercase tracking-[0.45px] text-ink-body">Aksi</th>
@@ -402,14 +394,19 @@
                                     <span @class([
                                         'inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-bold uppercase leading-4 tracking-[0.5px] ring-1 ring-inset',
                                         'bg-danger-soft text-danger ring-danger/40' => $invoice['status_tone'] === 'danger',
-                                        'bg-accent text-success-ink ring-accent' => $invoice['status_tone'] === 'accent',
+                                        'bg-blue-50 text-blue-700 ring-blue-200' => $invoice['status_tone'] === 'info',
+                                        'bg-success-soft text-success-deep ring-success/40' => $invoice['status_tone'] === 'success',
                                         'bg-warning-soft text-warning-deep ring-warning/40' => $invoice['status_tone'] === 'warning',
                                         'bg-surface-pill text-ink-quiet ring-line-board' => $invoice['status_tone'] === 'muted',
                                     ])>
                                         @if ($invoice['status_tone'] === 'danger')
                                             <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-danger" aria-hidden="true"></span>
                                         @elseif ($invoice['status_kind'] === 'dot')
-                                            <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-warning-deep" aria-hidden="true"></span>
+                                            <span @class([
+                                                'h-1.5 w-1.5 shrink-0 rounded-full',
+                                                'bg-blue-600' => $invoice['status_tone'] === 'info',
+                                                'bg-warning-deep' => $invoice['status_tone'] === 'warning',
+                                            ]) aria-hidden="true"></span>
                                         @elseif ($invoice['status_kind'] === 'check')
                                             <x-gpa.icon name="check" class="h-2.5 w-2.5 shrink-0" />
                                         @endif
@@ -456,7 +453,8 @@
                             <span @class([
                                 'inline-flex shrink-0 items-center gap-1 rounded px-2 py-1 text-[10px] font-bold uppercase leading-4 tracking-[0.5px] ring-1 ring-inset',
                                 'bg-danger-soft text-danger ring-danger/40' => $invoice['status_tone'] === 'danger',
-                                'bg-accent text-success-ink ring-accent' => $invoice['status_tone'] === 'accent',
+                                'bg-blue-50 text-blue-700 ring-blue-200' => $invoice['status_tone'] === 'info',
+                                'bg-success-soft text-success-deep ring-success/40' => $invoice['status_tone'] === 'success',
                                 'bg-warning-soft text-warning-deep ring-warning/40' => $invoice['status_tone'] === 'warning',
                                 'bg-surface-pill text-ink-quiet ring-line-board' => $invoice['status_tone'] === 'muted',
                             ])>
@@ -522,7 +520,7 @@
 
             <div class="flex flex-col gap-3 border-t border-line-soft bg-surface-shell px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
                 <p class="gpa-micro-bold uppercase leading-3 tracking-[1.08px] text-ink-body" x-text="summaryLabel()">
-                    Menampilkan 1-10 dari {{ $pagination['total'] }} total faktur konsolidasi (2026)
+                    Menampilkan 1-10 dari {{ $pagination['total'] }} total faktur
                 </p>
 
                 <nav class="flex items-center gap-1" aria-label="Navigasi halaman faktur" x-show="lastPage > 1">
@@ -556,10 +554,7 @@
                 <div class="flex flex-col gap-2 bg-brand p-4 sm:flex-row sm:items-start sm:justify-between">
                     <div class="flex min-w-0 flex-col gap-1">
                         <div class="flex flex-wrap items-center gap-3">
-                            <h2 class="gpa-section-title text-white">Lampiran Rekap Surat Jalan &amp; Berita Acara Fisik</h2>
-                            <span class="rounded bg-accent px-1.5 py-1 text-[9px] font-bold uppercase leading-3 text-ink">
-                                Faktur Resmi GPA
-                            </span>
+                            <h2 class="gpa-section-title text-white">Lampiran Surat Jalan</h2>
                         </div>
                         <p class="text-[9px] font-semibold uppercase leading-3 tracking-[1.08px] text-accent/60">
                             No. Faktur:
@@ -608,7 +603,7 @@
 
                 <div class="flex flex-col gap-2 border-b border-line-soft bg-surface-pill px-4 py-2 sm:flex-row sm:items-center sm:justify-between">
                     <p class="text-xs font-medium leading-4 text-ink-body">
-                        Rekap {{ $invoice['sj_count'] }} Surat Jalan Fisik Terlampir:
+                        {{ $invoice['sj_count'] }} Surat Jalan Terlampir:
                     </p>
                     <p class="text-xs font-bold leading-4 text-ink">{{ $invoice['netto_net_label'] }}</p>
                 </div>
@@ -657,7 +652,7 @@
                             <dd class="text-xs font-semibold leading-4 text-success-deep">{{ $invoice['credit_value'] }}</dd>
                         </div>
                         <div class="flex items-start justify-between gap-3 pt-1">
-                            <dt class="text-base font-bold leading-6 text-ink">Total Tagihan Tempo (TOP 30D):</dt>
+                            <dt class="text-base font-bold leading-6 text-ink">Total Tagihan:</dt>
                             <dd class="rounded bg-ink px-2 py-0.5 text-base font-bold leading-6 text-white">
                                 {{ $invoice['grand_total_label'] }}
                             </dd>
@@ -666,7 +661,7 @@
 
                     <div class="flex flex-col gap-3 rounded-xl border border-line-soft bg-surface p-2 sm:flex-row sm:items-center sm:justify-between">
                         <div class="flex min-w-0 flex-col">
-                            <p class="text-[10px] font-bold uppercase leading-5 text-ink-body">Rekening Penerima Resmi</p>
+                            <p class="text-[10px] font-bold uppercase leading-5 text-ink-body pb-1">Rekening</p>
                             <p class="text-xs font-bold leading-4 text-ink">Bank Central Asia (BCA)</p>
                             <p class="text-xs font-semibold leading-4 tracking-[0.6px] text-ink">840-552-1920</p>
                             <p class="text-[10px] leading-5 text-ink-body">PT Green Pasundan Agriculture</p>

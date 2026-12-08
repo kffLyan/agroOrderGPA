@@ -47,16 +47,16 @@ export default function clientDocuments(defaults = {}) {
                 return '';
             }
 
-            return `${this.tabCount(tab.value)} ${tab.archive} tersedia di vault GPA; pratinjau memakai master faktur konsolidasi.`;
+            return `${this.tabCount(tab.value)} faktur tersedia`;
         },
 
         archiveLabel() {
             if (! this.tab || this.tab === 'all') {
-                return 'Faktur Konsolidasi TOP (Faktur Bulanan)';
+                return 'Faktur Gabungan';
             }
 
             return this.tabs.find((item) => item.value === this.tab)?.label
-                ?? 'Faktur Konsolidasi TOP (Faktur Bulanan)';
+                ?? 'Faktur Gabungan';
         },
 
         matchesTab(invoice) {
@@ -233,7 +233,7 @@ export default function clientDocuments(defaults = {}) {
 
         exportInvoicesCsv() {
             const rows = [
-                ['No', 'No Faktur', 'Periode', 'Bobot Netto (kg)', 'Total Tagihan (Rp)', 'Jatuh Tempo', 'Status Tagihan'],
+                ['No', 'No Faktur', 'Periode', 'Berat Netto (kg)', 'Total (Rp)', 'Jatuh Tempo', 'Status Tagihan'],
             ];
 
             this.visibleInvoices().forEach((inv, idx) => {

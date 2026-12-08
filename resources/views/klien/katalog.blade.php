@@ -9,6 +9,7 @@
     $creditAvailable = max(0, $creditLimit - $unpaidTotal);
     $creditPercent = $creditLimit > 0 ? ($creditAvailable / $creditLimit) * 100 : 0;
     $quotaBarWidth = max(0, min(100, $quotaPercent)) . '%';
+    $topDays = (int) ($activeContractFirst?->top_days ?: ($isB2b ? 30 : 0));
 
     $commodities = ($rawProducts ?? collect())->map(function ($product) use ($activeContracts, $stockMap) {
         $availableStock = $stockMap[$product->id] ?? 0;
@@ -88,101 +89,125 @@
                 </div>
 
                 <h1 class="gpa-section-title text-ink lg:text-[1.375rem] lg:leading-7">
-                    Katalog Komoditas &amp; Kuota Pasokan Terikat B2B
+                    Katalog Komoditas
                 </h1>
             </div>
         </section>
 
         {{-- ---------------------------------------------------------------- --}}
-        {{-- Empat kartu ringkasan kuota / kredit / dispatch / panduan --}}
+        {{-- Ringkasan kuota, kredit, dan pengiriman --}}
         {{-- ---------------------------------------------------------------- --}}
-        <section class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+        <section class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             <article class="gpa-card flex flex-col justify-between gap-3 p-4 sm:gap-4 sm:p-5">
                 <div class="flex flex-col gap-1">
                     <div class="flex items-start justify-between gap-2">
-                        <h2 class="gpa-micro text-ink-body leading-tight">Serapan Kuota Kontrak Bulanan</h2>
+                        <h2 class="gpa-micro text-ink-body leading-tight">Kuota Panen</h2>
                         <x-gpa.icon name="gauge" class="h-4 w-4 shrink-0 text-success-deep" />
                     </div>
-                    <p class="flex flex-wrap items-baseline gap-1 pt-1 text-ink">
-                        <span class="text-base sm:text-xl font-extrabold leading-tight">{{ number_format($usedQuota, 0, ',', '.') }}</span>
-                        <span class="font-inter text-xs sm:text-sm text-ink-body">/ {{ number_format($totalCommittedQuota, 0, ',', '.') }} kg</span>
+                    <p class="pt-1 text-3xl font-extrabold leading-none text-success-deep">
+                        {{ number_format($quotaPercent, 0, ',', '.') }}%
                     </p>
-                    <p class="gpa-body font-bold text-success-deep">
-                        {{ number_format($quotaPercent, 1, ',', '') }}% terserap
+                    <p class="gpa-meta text-ink-body">
+                        {{ number_format($usedQuota, 0, ',', '.') }} / {{ number_format($totalCommittedQuota, 0, ',', '.') }} kg
                     </p>
                 </div>
                 <div class="flex flex-col gap-1.5 border-t border-line-soft/60 pt-2 sm:pt-3">
                     <div class="h-2 w-full overflow-hidden rounded-full bg-surface-pill" role="img"
-                        aria-label="Kuota terserap {{ number_format($quotaPercent, 1, ',', '') }} persen">
+                        aria-label="{{ number_format($quotaPercent, 1, ',', '') }} persen">
                         <div class="h-full rounded-full bg-success-deep"
                             style="width: {{ $quotaBarWidth }}"></div>
                     </div>
-                    <p class="gpa-micro text-ink-body leading-tight">Reset otomatis tiap tgl 1</p>
+                    <p class="gpa-micro text-ink-quiet leading-tight">Reset tanggal 1</p>
                 </div>
             </article>
 
             <article class="gpa-card flex flex-col justify-between gap-3 p-4 sm:gap-4 sm:p-5">
                 <div class="flex flex-col gap-1">
                     <div class="flex items-start justify-between gap-2">
-                        <h2 class="gpa-micro text-ink-body leading-tight">Plafon Kredit &amp; Termin Tempo</h2>
+                        <h2 class="gpa-micro text-ink-body leading-tight">Sisa Kredit</h2>
                         <x-gpa.icon name="wallet" class="h-4 w-4 shrink-0 text-success-deep" />
                     </div>
-                    <p class="pt-1 text-ink text-base sm:text-xl font-extrabold leading-tight">Rp {{ number_format($creditAvailable, 0, ',', '.') }}</p>
-                    <p class="gpa-body text-ink-body">
-                        Total: <span class="font-medium text-ink">Rp {{ number_format($creditLimit, 0, ',', '.') }}</span>
+                    <p class="pt-1 gpa-meta text-ink-body">
+                        Sisa: <span class="font-bold text-ink">Rp {{ number_format($creditAvailable, 0, ',', '.') }}</span>
+                    </p>
+                    <p class="gpa-meta text-ink-body">
+                        Total: <span class="font-bold text-ink">Rp {{ number_format($creditLimit, 0, ',', '.') }}</span>
                     </p>
                 </div>
                 <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-2 border-t border-line-soft/60 pt-2 sm:pt-3">
-                    <p class="gpa-micro-bold text-success-deep leading-tight">{{ $creditAvailable > 0 ? 'Lancar / Tersedia' : 'Plafon Penuh' }}</p>
-                    <span class="w-fit rounded bg-surface-pill px-2 py-0.5 gpa-micro-bold text-ink-body">
-                        {{ $isB2b ? 'TOP 30 Hari' : 'H+0 Cash/Transfer' }}
-                    </span>
+                    <p class="gpa-micro-bold text-success-deep leading-tight">{{ $creditAvailable > 0 ? 'Lancar' : 'Penuh' }}</p>
+                    <p class="gpa-micro-bold text-ink-body leading-tight">{{ $isB2b ? 'TOP ' . $topDays . ' Hari' : 'H+0 Tunai/Transfer' }}</p>
+                </div>
+                <div class="flex flex-col gap-1.5">
+                    <div class="h-2 w-full overflow-hidden rounded-full bg-surface-pill" role="progressbar"
+                        aria-label="Sisa plafon kredit"
+                        aria-valuemin="0"
+                        aria-valuemax="100"
+                        aria-valuenow="{{ number_format($creditPercent, 0, '.', '') }}">
+                        <div class="h-full rounded-full {{ $creditAvailable > 0 ? 'bg-success-deep' : 'bg-warning-deep' }}"
+                            style="width: {{ max(0, min(100, $creditPercent)) }}%"></div>
+                    </div>
+                    <p class="gpa-micro text-ink-quiet leading-tight">
+                        Sisa {{ number_format($creditPercent, 0, ',', '.') }}%
+                    </p>
                 </div>
             </article>
 
             <article class="gpa-card flex flex-col justify-between gap-3 p-4 sm:gap-4 sm:p-5">
                 <div class="flex flex-col gap-1">
                     <div class="flex items-start justify-between gap-2">
-                        <h2 class="gpa-micro text-ink-body leading-tight">Pengiriman Terdekat</h2>
+                        <h2 class="gpa-micro text-ink-body leading-tight">Pengiriman</h2>
                         <x-gpa.icon name="truck" class="h-4 w-4 shrink-0 text-success-deep" />
                     </div>
-                    <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 pt-1">
-                        <p class="text-sm sm:text-base font-bold text-ink leading-tight truncate max-w-[120px] sm:max-w-full">{{ $lastActiveOrder ? $lastActiveOrder->order_number : 'Belum Ada' }}</p>
-                        <span class="rounded-md bg-accent px-1.5 sm:px-2 py-0.5 ring-1 ring-inset ring-accent-edge gpa-micro-bold text-success-ink">
-                            {{ $lastActiveOrder ? number_format($lastActiveOrder->orderItems()->sum('ordered_qty'), 0, ',', '.') . ' kg' : '0 kg' }}
-                        </span>
-                    </div>
-                    <p class="gpa-body text-ink-body">Tujuan: {{ $user->address ?: 'Gudang Utama Klien' }}</p>
+                    @if ($lastActiveOrder)
+                        @php
+                            $shipmentStatus = match ($lastActiveOrder->status) {
+                                'MENUNGGU_PEMBAYARAN' => 'Belum Bayar',
+                                'LUNAS' => 'Diproses',
+                                'SIAP_KIRIM' => 'Siap Berangkat',
+                                'DALAM_PENGIRIMAN' => 'Dalam Pengiriman',
+                                default => 'Diproses',
+                            };
+                            $shipmentQuantity = (float) $lastActiveOrder->orderItems->sum('ordered_qty');
+                            $shipmentEta = $lastActiveOrder->target_delivery_date
+                                ? $lastActiveOrder->target_delivery_date->format('d M Y')
+                                : 'Belum dijadwalkan';
+                        @endphp
+                        <p class="pt-1 text-sm font-bold leading-5 text-ink">{{ $shipmentStatus }} · {{ $lastActiveOrder->order_number }}</p>
+                        <p class="gpa-meta text-ink-body">{{ $shipmentEta }} · {{ number_format($shipmentQuantity, 0, ',', '.') }} kg</p>
+                        <p class="truncate gpa-meta text-ink-body" title="{{ $lastActiveOrder->delivery_address ?: $user->address }}">
+                            {{ $lastActiveOrder->delivery_address ?: ($user->address ?: 'Gudang Utama Klien') }}
+                        </p>
+                    @else
+                        <p class="pt-1 text-sm font-bold leading-5 text-ink">Belum ada pengiriman</p>
+                        <p class="gpa-meta text-ink-body">Menunggu pesanan baru.</p>
+                    @endif
                 </div>
-                <div class="flex items-center justify-between gap-1.5 sm:gap-2 border-t border-line-soft/60 pt-2 sm:pt-3">
-                    <p class="gpa-meta text-ink leading-tight">ETA: {{ $lastActiveOrder ? ($lastActiveOrder->target_delivery_date ? $lastActiveOrder->target_delivery_date->format('d M Y') : 'Besok') : 'Standby' }}</p>
-                    <p class="gpa-micro-bold text-success-deep">Reefer 4°C</p>
+                <div class="border-t border-line-soft/60 pt-2 sm:pt-3">
+                    @if ($lastActiveOrder)
+                        <p class="gpa-micro text-ink-body">
+                            Kendaraan: <span class="font-bold text-ink">{{ $lastActiveOrder->vehicle_plate_number ?: 'Truk Reefer GPA' }}</span>
+                            @if (in_array($lastActiveOrder->status, ['SIAP_KIRIM', 'DALAM_PENGIRIMAN'], true))
+                                <span class="text-success-deep">· Reefer 4°C</span>
+                            @endif
+                        </p>
+                    @else
+                        <p class="gpa-micro text-ink-quiet">Belum dijadwalkan</p>
+                    @endif
                 </div>
             </article>
+        </section>
 
-            <article class="gpa-card flex flex-col justify-between gap-3 bg-brand p-4 sm:gap-4 sm:p-5 ring-1 ring-inset ring-accent/30">
-                <div class="flex flex-col gap-2 sm:gap-3">
-                    <div class="flex items-start justify-between gap-2">
-                        <h2 class="gpa-micro text-accent leading-tight">SOP Pemesanan &amp; Alokasi</h2>
-                        <x-gpa.icon name="shield" class="h-4 w-4 shrink-0 text-accent" />
-                    </div>
-                    <ul class="flex flex-col gap-1 sm:gap-1.5">
-                        <li class="flex items-start gap-1.5">
-                            <x-gpa.icon name="check" class="mt-0.5 h-2.5 w-2.5 sm:h-3 sm:w-3 shrink-0 text-accent" />
-                            <p class="text-[11px] leading-tight sm:text-xs text-white/90">Cut-off 16:00 WIB utk H+1</p>
-                        </li>
-                        <li class="flex items-start gap-1.5">
-                            <x-gpa.icon name="check" class="mt-0.5 h-2.5 w-2.5 sm:h-3 sm:w-3 shrink-0 text-accent" />
-                            <p class="text-[11px] leading-tight sm:text-xs text-white/90">Harga kontrak terkunci</p>
-                        </li>
-                        <li class="flex items-start gap-1.5">
-                            <x-gpa.icon name="check" class="mt-0.5 h-2.5 w-2.5 sm:h-3 sm:w-3 shrink-0 text-accent" />
-                            <p class="text-[11px] leading-tight sm:text-xs text-white/90">Penimbangan neto digital</p>
-                        </li>
-                    </ul>
-                </div>
-                <p class="gpa-micro border-t border-white/10 pt-2 sm:pt-3 text-white/60 leading-tight">Perjanjian Kerjasama GPA</p>
-            </article>
+        <section class="gpa-card flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:gap-5 sm:px-5">
+            <div class="flex shrink-0 items-center gap-2 text-brand-deep">
+                <x-gpa.icon name="shield" class="h-4 w-4" />
+                <h2 class="gpa-micro-bold leading-tight">Ketentuan</h2>
+            </div>
+            <div class="grid flex-1 gap-2 sm:grid-cols-3 sm:divide-x sm:divide-line-soft">
+                <p class="gpa-meta text-ink-body sm:px-3 sm:first:pl-0">Pesan sebelum <strong class="text-ink">16:00</strong> untuk H+1</p>
+                <p class="gpa-meta text-ink-body sm:px-3">Harga <strong class="text-ink">{{ $isB2b ? 'kontrak' : 'reguler' }}</strong></p>
+                <p class="gpa-meta text-ink-body sm:px-3">Timbangan <strong class="text-ink">digital</strong></p>
+            </div>
         </section>
 
         {{-- ---------------------------------------------------------------- --}}
@@ -195,7 +220,7 @@
                         ? 'border-ink bg-ink text-white'
                         : 'border-line-soft bg-surface-pill text-ink-body hover:border-line-soft hover:text-ink'"
                     class="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 sm:px-3 sm:py-1.5 gpa-meta text-xs sm:text-sm transition-colors">
-                    <span>SEMUA</span>
+                    <span>Semua</span>
                     <span class="rounded px-1 text-[10px] leading-3 gpa-micro"
                         :class="category === 'all' ? 'bg-accent text-success-ink' : 'bg-surface-disabled text-ink-body'"
                         x-text="{{ count($commodities) }}"></span>
@@ -205,7 +230,7 @@
                         ? 'border-ink bg-ink text-white'
                         : 'border-line-soft bg-surface-pill text-ink-body hover:border-line-soft hover:text-ink'"
                     class="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 sm:px-3 sm:py-1.5 gpa-meta text-xs sm:text-sm transition-colors">
-                    <span>SAYURAN SEGAR</span>
+                    <span>Sayuran Segar</span>
                     <span class="rounded px-1 text-[10px] leading-3 gpa-micro"
                         :class="category === 'sayur-daun' ? 'bg-accent text-success-ink' : 'bg-surface-disabled text-ink-body'"
                         x-text="{{ count($commodities) }}"></span>
@@ -223,18 +248,11 @@
 
             <div class="flex flex-col gap-2 border-t border-line-hair pt-3 lg:flex-row lg:flex-wrap lg:items-center">
                 <div class="grid grid-cols-2 gap-2 lg:flex lg:flex-wrap lg:gap-2 lg:flex-1">
-                    <label class="sr-only" for="filter-sentra">Sentra panen</label>
-                    <select id="filter-sentra" x-model="origin" class="gpa-control text-xs sm:text-sm lg:max-w-[14rem]">
-                        <option value="all">Semua Sentra</option>
-                        <option value="lembang">Lembang</option>
-                        <option value="ciwidey">Ciwidey</option>
-                        <option value="pangalengan">Pangalengan</option>
-                    </select>
 
                     <label class="sr-only" for="filter-urutkan">Urutkan komoditas</label>
                     <select id="filter-urutkan" x-model="sort" class="gpa-control text-xs sm:text-sm lg:max-w-[14rem]">
                         <option value="name-asc">Nama (A - Z)</option>
-                        <option value="price-asc">Harga Termurah</option>
+                        <option value="price-asc">Harga Terendah</option>
                         <option value="price-desc">Harga Tertinggi</option>
                         <option value="stock-desc">Stok Terbanyak</option>
                     </select>
@@ -267,94 +285,70 @@
         <section class="grid gap-2 sm:gap-3 md:gap-4 grid-cols-2 2xl:grid-cols-3">
             <template x-for="card in ordered()" :key="card.key">
                 <article :id="`komoditas-${card.key}`"
-                    class="gpa-card flex flex-col overflow-hidden ring-1 ring-line-hair transition-shadow duration-200"
+                    class="gpa-card flex h-full flex-col overflow-hidden border border-line-hair shadow-sub transition-shadow duration-200 hover:shadow-card"
                     :class="card.critical ? 'bg-warning-cream/40' : ''">
-                    <header class="flex flex-col gap-1.5 border-b border-line-soft bg-surface-shell p-2.5 sm:p-4">
-                        <div class="flex items-start justify-between gap-1.5">
-                            <span class="shrink-0 rounded-md px-1.5 sm:px-2 py-0.5 ring-1 ring-inset gpa-micro-bold"
-                                :class="chipClass(card.availability_tone)" x-text="card.availability"></span>
+                    <div class="relative h-32 overflow-hidden bg-surface-muted sm:h-44 lg:h-52">
+                        <img :src="card.image_url" :alt="card.name"
+                            class="h-full w-full object-cover"
+                            loading="lazy"
+                            x-on:error="$event.target.src = '{{ asset('gpaleaves.png') }}'">
+                        <span class="absolute right-2 top-2 hidden rounded-full bg-brand px-2 py-0.5 gpa-micro-bold text-accent-deep sm:block"
+                            x-text="card.grade"></span>
+                    </div>
+
+                    <div class="flex flex-1 flex-col gap-3 p-3 sm:p-4">
+                        <div class="flex min-w-0 flex-col gap-1">
+                            <p class="gpa-micro tracking-wide text-ink-quiet" x-text="card.code"></p>
+                            <h3 class="text-sm font-bold leading-5 text-brand line-clamp-2 sm:text-base"
+                                x-text="card.name"></h3>
+                            <p class="hidden line-clamp-2 text-xs leading-5 text-ink-body sm:block"
+                                x-text="card.subtitle"></p>
                         </div>
 
-                        <div class="flex min-w-0 flex-col gap-0.5">
-                            <p class="gpa-micro text-ink-quiet" x-text="card.code"></p>
-                            <h3 class="font-sans text-[13px] sm:text-[15px] font-bold leading-tight sm:leading-5 text-ink line-clamp-2" x-text="card.name"></h3>
-                            <p class="hidden sm:block text-xs leading-4 text-ink-body" x-text="card.subtitle"></p>
-                        </div>
-                    </header>
-
-                    <div class="flex flex-1 flex-col gap-1.5 sm:gap-3 p-2.5 sm:p-4">
-                        <div class="relative h-24 sm:h-40 w-full overflow-hidden rounded-lg border border-line-hair bg-surface-muted">
-                            <img :src="card.image_url" :alt="card.name"
-                                class="h-full w-full object-cover transition-transform duration-300 hover:scale-105"
-                                loading="lazy"
-                                x-on:error="$event.target.src = '{{ asset('gpaleaves.png') }}'">
-                        </div>
-
-                        <dl class="hidden sm:grid grid-cols-2 gap-2">
-                            <template x-for="spec in card.specs" :key="spec.label">
-                                <div class="rounded-md border border-line-faint bg-surface-shell p-2">
-                                    <dt class="gpa-micro text-ink-quiet" x-text="spec.label"></dt>
-                                    <dd class="mt-1 gpa-body font-bold" :class="toneClass(spec.tone)"
-                                        x-text="spec.value"></dd>
-                                </div>
-                            </template>
+                        <dl class="hidden gap-1.5 pt-1 text-xs sm:flex sm:flex-col">
+                            <div class="grid grid-cols-[1fr_auto] items-center gap-2">
+                                <dt class="text-ink-body">Min. Pemesanan</dt>
+                                <dd class="font-bold text-ink">
+                                    <span x-text="card.moq"></span> kg
+                                </dd>
+                            </div>
+                            <div class="grid grid-cols-[1fr_auto] items-center gap-2">
+                                <dt class="text-ink-body">Status Stok</dt>
+                                <dd class="flex items-center gap-1.5 font-bold" :class="toneClass(card.availability_tone)">
+                                    <span class="h-2 w-2 rounded-full" :class="card.stock > 0 ? 'bg-success-deep' : 'bg-danger'"></span>
+                                    <span x-text="card.stock > 0 ? 'Tersedia' : 'Habis'"></span>
+                                </dd>
+                            </div>
                         </dl>
 
-                        <div class="flex flex-wrap items-end justify-between gap-1.5 rounded-lg border border-line-faint bg-surface-muted p-2 sm:p-3">
-                            <div>
-                                <p class="gpa-micro text-ink-quiet leading-tight">Harga Kontrak B2B</p>
-                                <p class="mt-0.5 flex flex-wrap items-baseline gap-1">
-                                    <span class="font-sans text-sm sm:text-xl font-extrabold leading-tight sm:leading-6 text-ink"
-                                        x-text="money(card.price)"></span>
-                                    <span class="gpa-meta text-ink-body">/kg</span>
-                                </p>
-                            </div>
-                            <p class="hidden sm:block gpa-micro-bold" :class="toneClass(card.price_note_tone)"
-                                x-text="card.price_note"></p>
-                        </div>
-
-                        <div class="mt-auto flex flex-col gap-1.5 border-t border-line-hair pt-2 sm:pt-3">
-                            <div class="flex items-center justify-between gap-2">
-                                <p class="hidden sm:block gpa-micro text-ink-quiet">Input Volume Pemesanan</p>
-                                <p class="gpa-meta text-success-ink">
-                                    Est: <span x-text="money(estimatedTotal(card.key))"></span>
-                                </p>
-                            </div>
-
-                            <div class="flex flex-wrap items-center gap-1 sm:gap-2">
-                                <div class="flex items-center rounded-md border border-line-strong bg-surface">
-                                    <button type="button" @click="stepBy(card.key, -1)" aria-label="Kurangi volume"
-                                        class="flex h-7 w-7 sm:h-9 sm:w-9 items-center justify-center text-ink transition-colors hover:bg-surface-shell">
-                                        <span class="text-sm font-bold leading-none">-</span>
-                                    </button>
-                                    <input type="number" :value="quantity(card.key)"
-                                        :min="card.moq"
-                                        @input="quantities[card.key] = $event.target.value"
-                                        @change="setQuantity(card.key, $event.target.value)"
-                                        :aria-label="`Volume ${card.name} dalam kilogram`"
-                                        class="w-10 sm:w-16 border-x border-line-faint px-1 py-1 sm:py-2 text-center gpa-mono-xs outline-none focus:bg-surface-shell">
-                                    <button type="button" @click="stepBy(card.key, 1)" aria-label="Tambah volume"
-                                        class="flex h-7 w-7 sm:h-9 sm:w-9 items-center justify-center text-ink transition-colors hover:bg-surface-shell">
-                                        <span class="text-sm font-bold leading-none">+</span>
-                                    </button>
-                                </div>
-
-                                <span class="hidden sm:inline gpa-micro-bold text-ink-body">KG</span>
-
-                                <button type="button" @click="addToDraft(card.key)"
-                                    :class="card.stock <= 0 ? 'bg-surface-disabled text-ink-muted hover:bg-surface-disabled' : 'bg-accent text-ink hover:bg-accent-deep'"
-                                    class="inline-flex min-w-0 flex-1 items-center justify-center gap-1 sm:gap-2 rounded px-2 sm:px-3 py-1.5 sm:py-2.5 shadow-sub transition-colors">
-                                    <x-gpa.icon name="cart" class="h-3 w-3 sm:h-3.5 sm:w-3.5" />
-                                    <span class="gpa-meta text-xs sm:text-sm font-bold" x-text="card.stock <= 0 ? 'Habis' : 'Tambah'"></span>
+                        <div class="mt-auto border-t border-line-hair pt-3">
+                            <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                                <p class="font-mono text-sm font-bold leading-5 text-brand sm:text-base"
+                                    x-text="`Rp ${numberFormat(card.price)}/kg`"></p>
+                                <button type="button" @click="setQuantity(card.key, card.moq); addToDraft(card.key)"
+                                    :disabled="card.stock <= 0"
+                                    class="inline-flex h-9 w-full items-center justify-center rounded-lg px-3 text-xs font-bold shadow-sub transition-colors sm:w-auto"
+                                    :class="card.stock <= 0 ? 'cursor-not-allowed bg-surface-disabled text-ink-muted' : 'bg-accent text-ink hover:bg-accent-deep'">
+                                    <span x-text="card.stock <= 0 ? 'Habis' : 'Pesan'"></span>
                                 </button>
                             </div>
 
-                            <p class="hidden sm:block gpa-micro text-ink-quiet">
-                                MOQ <span class="text-ink" x-text="card.moq"></span> kg ·
-                                <span x-text="card.stock_label"></span>
-                                <span class="text-ink" x-text="card.stock"></span> kg ·
-                                Cold-chain <span class="text-ink" x-text="card.cold_chain"></span>
-                            </p>
+                            <div class="mt-2 hidden items-center justify-between gap-2 sm:flex">
+                                <div class="flex items-center rounded-lg border border-line-strong bg-surface">
+                                    <button type="button" @click="stepBy(card.key, -1)" aria-label="Kurangi volume"
+                                        class="flex h-8 w-8 items-center justify-center text-ink hover:bg-surface-shell">-</button>
+                                    <input type="number" :value="quantity(card.key)" :min="card.moq"
+                                        @input="quantities[card.key] = $event.target.value"
+                                        @change="setQuantity(card.key, $event.target.value)"
+                                        :aria-label="`Volume ${card.name} dalam kilogram`"
+                                        class="w-14 border-x border-line-faint px-1 py-1.5 text-center gpa-mono-xs outline-none">
+                                    <button type="button" @click="stepBy(card.key, 1)" aria-label="Tambah volume"
+                                        class="flex h-8 w-8 items-center justify-center text-ink hover:bg-surface-shell">+</button>
+                                </div>
+                                <p class="gpa-micro text-ink-body">
+                                    Est. <span class="font-bold text-ink" x-text="money(estimatedTotal(card.key))"></span>
+                                </p>
+                            </div>
                         </div>
                     </div>
                 </article>
@@ -379,40 +373,22 @@
         {{-- ---------------------------------------------------------------- --}}
         {{-- Program ad hoc tonase --}}
         {{-- ---------------------------------------------------------------- --}}
-        <section class="gpa-card relative overflow-hidden bg-brand p-5 ring-2 ring-inset ring-accent-edge lg:p-6">
-            <div class="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-accent/20 blur-3xl"
-                aria-hidden="true"></div>
-
-            <div class="relative flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between lg:gap-8">
-                <div class="flex min-w-0 flex-col gap-2">
-                    <span
-                        class="w-fit rounded bg-accent px-2.5 py-1 gpa-micro-bold text-success-ink">
-                        Fasilitas Mitra B2B
-                    </span>
-                    <h2 class="font-sans text-lg font-extrabold leading-6 text-white">Kebutuhan Pasokan Ad-Hoc &amp; Skala Tonase Khusus</h2>
-                    <p class="max-w-2xl text-sm leading-5 text-white/80">Membutuhkan penambahan alokasi komoditas di luar batas kuota kontrak reguler? Hubungi Account Executive GPA untuk pembukaan buffer panen darurat 24 jam.</p>
-
-                    <ul class="mt-1 flex flex-col gap-1.5">
-                        <li class="flex items-start gap-2">
-                            <x-gpa.icon name="check-circle" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" />
-                            <p class="gpa-body text-white/90">Prioritas alokasi sortasi Grade Super dari green house binaan</p>
-                        </li>
-                        <li class="flex items-start gap-2">
-                            <x-gpa.icon name="check-circle" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" />
-                            <p class="gpa-body text-white/90">Pengiriman armada chiller berpendingin khusus langsung ke sentra produksi Anda</p>
-                        </li>
-                    </ul>
-                </div>
-
-                <div class="flex shrink-0 flex-col items-start gap-2 lg:items-end">
-                    <button type="button" @click="openAdHocModal()"
-                        class="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-ink shadow-pop transition-colors hover:bg-accent-deep">
-                        <x-gpa.icon name="badge-check" class="h-4 w-4 text-brand-deep" />
-                        <span class="gpa-meta-lg font-bold">Pelajari Program Klien Kontrak</span>
-                    </button>
-                    <p class="gpa-micro text-white/60">Minimum batch 5 Ton · Penawaran 1x24 Jam</p>
-                </div>
+        <section class="gpa-card flex flex-col gap-4 bg-brand p-4 ring-1 ring-inset ring-accent-edge sm:p-5 lg:flex-row lg:items-center lg:justify-between">
+            <div class="min-w-0">
+                <p class="gpa-micro-bold uppercase tracking-wide text-accent">Pasokan Tambahan</p>
+                <h2 class="mt-1 text-base font-bold leading-6 text-white sm:text-lg">
+                    Butuh pasokan di luar kuota?
+                </h2>
+                <p class="mt-1 gpa-meta leading-5 text-white/75">
+                    Mulai 5 ton · Prioritas panen &amp; pengiriman reefer · Respon 1×24 jam
+                </p>
             </div>
+
+            <button type="button" @click="openAdHocModal()"
+                class="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-accent px-4 text-xs font-bold text-ink shadow-pop transition-colors hover:bg-accent-deep">
+                <x-gpa.icon name="badge-check" class="h-4 w-4 text-brand-deep" />
+                Ajukan Pasokan
+            </button>
         </section>
 
         {{-- ---------------------------------------------------------------- --}}
@@ -476,7 +452,7 @@
 
                 {{-- Konten Promosi & Benefit (Scrollable) --}}
                 <div class="mt-4 flex flex-1 flex-col gap-4 overflow-y-auto pr-1 gpa-scrollbar">
-                    
+
                     {{-- 4 Pilar Keuntungan Utama --}}
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div class="rounded-xl border border-line-hair bg-surface-shell/40 p-3.5 flex flex-col gap-1.5 hover:border-accent transition-colors">

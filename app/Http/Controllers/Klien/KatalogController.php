@@ -65,6 +65,7 @@ class KatalogController extends Controller
         // Mengambil pesanan aktif terbaru untuk memantau proses logistik pengiriman barang
         $lastActiveOrder = Order::where('user_id', $user->id)
             ->whereIn('status', ['MENUNGGU_PEMBAYARAN', 'LUNAS', 'SIAP_KIRIM', 'DALAM_PENGIRIMAN'])
+            ->with(['items', 'driver'])
             ->orderBy('id', 'desc')
             ->first();
 

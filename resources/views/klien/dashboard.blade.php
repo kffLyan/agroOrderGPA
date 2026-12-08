@@ -6,12 +6,14 @@
     $user = auth()->user();
     $contractNumber = $contract ? $contract->contract_number : ($isContractClient ? ('CTR-B2B-' . str_pad($user->id, 4, '0', STR_PAD_LEFT)) : 'REGULER-HARIAN');
     $dockName = 'DOCK UTAMA — ' . ($user->company_name ?: ($user->name ?: 'KLIEN GPA'));
-    $creditBarWidth = max(0, min(100, $creditPercent)) . '%';
+    $formatPercent = fn ($value) => $value === null
+        ? '—'
+        : rtrim(rtrim(number_format((float) $value, 1, ',', '.'), '0'), ',') . '%';
 
     $ordersTable = [];
     if (isset($recentOrders) && $recentOrders->isNotEmpty()) {
         foreach ($recentOrders as $ord) {
-            $itemNames = $ord->items->map(fn($it) => ($it->product?->name ?: 'Komoditas') . ' (' . (int) $it->ordered_qty . ' kg)')->join(', ');
+            $itemNames = $ord->items->map(fn($it) => $it->product?->name ?: 'Komoditas')->filter()->join(', ');
             $totalQty = $ord->items->sum('ordered_qty');
             $driverName = $ord->driver?->name ?: 'Armada Logistik GPA';
             $sjNumber = $ord->surat_jalan_number ?: 'SJ-' . str_pad($ord->id, 5, '0', STR_PAD_LEFT);
@@ -20,28 +22,18 @@
                 'po' => $ord->order_number,
                 'date' => $ord->created_at->format('d/m/Y'),
                 'commodities' => $itemNames ?: 'Sayuran & Komoditas Agro',
-                'packaging' => $ord->delivery_address ?: 'Dock Logistik Mitra',
                 'weight' => (int) $totalQty > 0 ? number_format($totalQty, 0, ',', '.') . ' kg' : null,
-                'weight_note' => in_array($ord->status, ['SELESAI', 'SELESAI_CATATAN']) ? '(Netto Sah)' : '(Estimasi PO)',
-                'scale_note' => match ($ord->status) {
-                    'SELESAI', 'SELESAI_CATATAN' => 'Netto Sah Diterima',
-                    'SIAP_KIRIM', 'DALAM_PENGIRIMAN' => 'Muatan Siap Kirim',
-                    'LUNAS' => 'Pembayaran Terverifikasi',
-                    'MENUNGGU_PEMBAYARAN' => 'Menunggu Pembayaran',
-                    'BATAL' => 'Pesanan Dibatalkan',
-                    default => 'Menunggu Verifikasi Kuota',
-                },
                 'driver' => in_array($ord->status, ['SIAP_KIRIM', 'DALAM_PENGIRIMAN', 'SELESAI', 'SELESAI_CATATAN']) ? $driverName : null,
                 'sj' => in_array($ord->status, ['SIAP_KIRIM', 'DALAM_PENGIRIMAN', 'SELESAI', 'SELESAI_CATATAN']) ? $sjNumber : null,
-                'driver_note' => in_array($ord->status, ['SIAP_KIRIM', 'DALAM_PENGIRIMAN', 'SELESAI', 'SELESAI_CATATAN']) ? ($ord->vehicle_plate_number ? "Truk Chiller • {$ord->vehicle_plate_number}" : 'Chiller Truck Ready') : 'Menunggu Alokasi Supir',
+                'driver_note' => 'Belum ditugaskan',
                 'status' => match ($ord->status) {
-                    'MENUNGGU_VERIFIKASI' => 'Menunggu Verifikasi',
-                    'MENUNGGU_PEMBAYARAN' => 'Menunggu Pembayaran',
-                    'LUNAS' => 'Lunas Terverifikasi',
-                    'SIAP_KIRIM' => 'Surat Jalan Terbit',
-                    'DALAM_PENGIRIMAN' => 'Dalam Perjalanan',
-                    'SELESAI' => 'Tiba di Dock',
-                    'SELESAI_CATATAN' => 'Selesai (Catatan Retur)',
+                    'MENUNGGU_VERIFIKASI' => 'Verifikasi',
+                    'MENUNGGU_PEMBAYARAN' => 'Belum Bayar',
+                    'LUNAS' => 'Lunas',
+                    'SIAP_KIRIM' => 'Siap Kirim',
+                    'DALAM_PENGIRIMAN' => 'Dalam Pengiriman',
+                    'SELESAI' => 'Selesai',
+                    'SELESAI_CATATAN' => 'Selesai',
                     'BATAL' => 'Dibatalkan',
                     default => $ord->status,
                 },
@@ -66,37 +58,32 @@
         {{-- Kop halaman ringkasan kontrak --}}
         {{-- ---------------------------------------------------------------- --}}
         <section
-            class="gpa-card flex flex-col gap-4 p-5 lg:flex-row lg:items-center lg:justify-between lg:gap-6 lg:p-6 ring-1 ring-line-hair shadow-sub">
-            <div class="min-w-0 flex flex-col gap-1">
-                <div class="flex flex-wrap items-center gap-2">
-                    <h1 class="gpa-section-title text-ink">
-                        {{ $isContractClient ? 'Dashboard Ringkasan & Operasional Klien B2B' : 'Dashboard Ringkasan & Operasional Klien Reguler' }}
+            class="gpa-card flex flex-col gap-3 px-5 py-4 lg:flex-row lg:items-center lg:justify-between lg:px-6">
+            <div class="min-w-0">
+                <div class="flex min-w-0 flex-wrap items-center gap-2">
+                    <h1 class="text-base font-bold leading-6 text-ink sm:text-lg">
+                        {{ $isContractClient ? 'Dashboard Klien B2B' : 'Dashboard Klien Reguler' }}
                     </h1>
-                    <span class="rounded-full bg-accent px-2.5 py-0.5 gpa-micro-bold text-success-ink">
+                    <span class="rounded-full bg-accent px-2 py-0.5 gpa-micro-bold text-success-ink">
                         {{ $isContractClient ? 'Kontrak Aktif' : 'Klien Reguler' }}
                     </span>
                 </div>
-                <dl class="flex flex-col gap-1 gpa-meta-lg text-ink-body">
-                    <div class="flex flex-wrap items-center gap-x-2">
-                        <dt class="text-ink-body">ID Kontrak:</dt>
-                        <dd class="font-medium text-ink">{{ $contractNumber }}</dd>
-                        <span class="text-ink-body" aria-hidden="true">&bull;</span>
-                        <dt class="text-ink-body">Gudang Dock Utama:</dt>
-                        <dd class="font-medium uppercase text-ink">{{ $dockName }}</dd>
-                    </div>
-                </dl>
+                <p class="mt-1 truncate gpa-meta text-ink-body" title="{{ $contractNumber }} · {{ $dockName }}">
+                    {{ $contractNumber }} <span class="text-ink-quiet">&middot;</span> <span class="uppercase">{{ $dockName }}</span>
+                </p>
             </div>
 
-            <div class="flex shrink-0 flex-wrap items-center gap-2">
+            <div class="flex shrink-0 items-center gap-2">
                 <a href="{{ route('klien.dokumen') }}"
-                    class="inline-flex items-center gap-2 rounded-lg bg-surface-pill px-3.5 py-2 transition-colors hover:bg-surface-disabled">
-                    <x-gpa.icon name="download" class="h-3 w-3 text-ink" />
-                    <span class="font-sans text-xs font-semibold text-ink">Unduh Transaksi Bulanan</span>
+                    class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-line-board bg-surface px-3 transition-colors hover:bg-surface-muted">
+                    <x-gpa.icon name="download" class="h-3.5 w-3.5 text-ink" />
+                    <span class="hidden font-sans text-xs font-semibold text-ink sm:inline">Unduh Transaksi</span>
+                    <span class="font-sans text-xs font-semibold text-ink sm:hidden">Unduh</span>
                 </a>
                 <a href="{{ route('klien.katalog') }}"
-                    class="inline-flex items-center gap-2 rounded-lg bg-ink px-4 py-2 shadow-sub transition-colors hover:bg-brand-deep">
+                    class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-ink px-3.5 shadow-sub transition-colors hover:bg-brand-deep">
                     <x-gpa.icon name="plus" class="h-3.5 w-3.5 text-white" />
-                    <span class="font-sans text-xs font-bold text-white">Buat Pesanan Baru</span>
+                    <span class="font-sans text-xs font-bold text-white">Pesanan Baru</span>
                 </a>
             </div>
         </section>
@@ -109,7 +96,7 @@
                 x-transition:leave-start="opacity-100 scale-100"
                 x-transition:leave-end="opacity-0 scale-95"
                 class="relative rounded-2xl border-2 border-danger/60 bg-danger-soft/40 p-4 sm:p-5 shadow-card transition-all">
-                
+
                 {{-- Tombol Tutup Silang (X) di Pojok Kanan Atas --}}
                 <button type="button"
                     @click="dismissBanner('rejected_order_{{ $rejectedOrder->id }}'); localDismissed = true"
@@ -177,7 +164,7 @@
                 x-transition:leave-start="opacity-100 scale-100"
                 x-transition:leave-end="opacity-0 scale-95"
                 class="relative rounded-2xl border-2 border-danger/60 bg-danger-soft/30 p-4 sm:p-5 shadow-card transition-all">
-                
+
                 {{-- Tombol Tutup Silang (X) di Pojok Kanan Atas --}}
                 <button type="button"
                     @click="dismissBanner('rejected_payment_{{ $rejectedPayment->id }}'); localDismissed = true"
@@ -286,7 +273,7 @@
                     x-transition:leave-start="opacity-100 scale-100"
                     x-transition:leave-end="opacity-0 scale-95"
                     class="relative overflow-hidden rounded-2xl border border-danger/40 bg-gradient-to-r from-danger/15 via-danger/5 to-surface p-5 lg:p-6 shadow-sm">
-                    
+
                     {{-- Tombol Tutup Silang (X) di Pojok Kanan Atas --}}
                     <button type="button"
                         @click="dismissBanner('rejected_contract_{{ $rejectedContract['contract_number'] ?? 'b2b' }}'); localDismissed = true"
@@ -406,82 +393,89 @@
         {{-- ---------------------------------------------------------------- --}}
         {{-- Empat kartu ringkasan --}}
         {{-- ---------------------------------------------------------------- --}}
-        <section class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-            <article class="gpa-card flex flex-col justify-between gap-3 p-3 sm:gap-4 sm:p-5 xl:p-6">
-                <div class="flex flex-col gap-1">
-                    <div class="flex items-start justify-between gap-1.5">
-                        <h2 class="gpa-micro text-ink-body line-clamp-2 leading-tight">
-                            {{ $isContractClient ? 'Plafon Kredit & Tempo (Top 30D)' : 'Skema Pemesanan' }}
-                        </h2>
-                        <x-gpa.icon name="gauge" class="h-4 w-4 shrink-0 text-success-deep" />
-                    </div>
+        <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="Ringkasan KPI klien">
+            <x-gpa.kpi-card :label="$isContractClient ? 'Sisa Kredit' : 'Skema Pembayaran'" icon="wallet">
+                <x-slot:figure>
                     @if ($isContractClient)
-                        <p class="gpa-figure pt-1 text-ink text-base sm:text-[1.75rem] leading-tight">Rp
-                            {{ number_format($availableCredit, 0, ',', '.') }}</p>
-                        <p class="gpa-body text-ink-body text-xs sm:text-sm leading-tight">
-                            Sisa kuota dari total
-                            <span class="font-medium text-ink">Rp {{ number_format($creditLimit, 0, ',', '.') }}</span>
-                        </p>
+                        Rp {{ number_format($availableCredit, 0, ',', '.') }}
                     @else
-                        <p class="gpa-figure pt-1 text-ink text-base sm:text-[1.75rem] leading-tight">Klien Reguler</p>
-                        <p class="gpa-body text-ink-body text-xs sm:text-sm leading-tight">
-                            Transfer Bank sebelum pengiriman (Non-Kontrak)
-                        </p>
+                        <span class="text-[22px] sm:text-2xl">Non-Kontrak</span>
                     @endif
-                </div>
-            </article>
+                </x-slot:figure>
+                <x-slot:description>
+                    @if ($isContractClient)
+                        Dari total kredit Rp {{ number_format($creditLimit, 0, ',', '.') }}
+                    @else
+                        Transfer bank sebelum pengiriman, tanpa plafon kredit.
+                    @endif
+                </x-slot:description>
+                @if ($isContractClient && $creditLimit > 0)
+                    <x-slot:progress>
+                        <x-gpa.kpi-progress :percent="$creditPercent" caption="Persentase kredit tersisa" />
+                    </x-slot:progress>
+                @else
+                    <x-slot:footer>
+                        <p class="text-[11px] leading-4 text-ink-subtle">
+                            {{ $isContractClient ? 'Belum ada kontrak aktif dengan plafon kredit.' : 'Klien reguler — pembayaran di awal.' }}
+                        </p>
+                    </x-slot:footer>
+                @endif
+            </x-gpa.kpi-card>
 
-            <article class="gpa-card flex flex-col justify-between gap-3 p-3 sm:gap-4 sm:p-5 xl:p-6">
-                <div class="flex flex-col gap-1">
-                    <div class="flex items-start justify-between gap-1.5">
-                        <h2 class="gpa-micro text-ink-body line-clamp-2 leading-tight">Pesanan In-Flight Pipeline</h2>
-                        <x-gpa.icon name="package" class="h-4 w-4 shrink-0 text-success-deep" />
-                    </div>
-                    <p class="gpa-figure pt-0.5 text-ink text-base sm:text-[1.75rem] leading-tight">{{ $pipelineCount }}
-                        Pesanan Aktif</p>
-                    <p class="gpa-meta-lg font-bold text-success-deep text-xs sm:text-sm leading-tight">Valuasi: Rp
-                        {{ number_format($pipelineValue, 0, ',', '.') }}</p>
-                </div>
-            </article>
-
-            <article class="gpa-card flex flex-col justify-between gap-3 p-3 sm:gap-4 sm:p-5 xl:p-6">
-                <div class="flex flex-col gap-1">
-                    <div class="flex items-start justify-between gap-1.5">
-                        <h2 class="gpa-micro text-ink-body line-clamp-2 leading-tight">
-                            {{ $isContractClient ? 'Serapan Kuota Panen (Bulan Ini)' : 'Total Serapan Panen (Bulan Ini)' }}
-                        </h2>
-                        <x-gpa.icon name="leaf" class="h-4 w-4 shrink-0 text-success-deep" />
-                    </div>
-                    <p class="flex flex-wrap items-baseline gap-1 text-ink">
-                        <span
-                            class="gpa-figure text-base sm:text-[1.75rem] leading-tight">{{ number_format($totalKgHarvest, 0, ',', '.') }}
-                            kg</span>
-                        @if ($targetKg > 0)
-                            <span class="font-inter text-xs sm:text-sm text-ink-body">/
-                                {{ number_format($targetKg, 0, ',', '.') }} kg</span>
-                        @endif
+            <x-gpa.kpi-card label="Pesanan Aktif" icon="package">
+                <x-slot:figure>
+                    <span class="tabular-nums">{{ $pipelineCount }}</span>
+                    <span class="text-sm font-semibold text-ink-body sm:text-base">pesanan</span>
+                </x-slot:figure>
+                <x-slot:description>
+                    Total pesanan yang sedang berjalan.
+                </x-slot:description>
+                <x-slot:footer>
+                    <p class="text-[11px] leading-4 text-ink-body">
+                        Valuasi pesanan:
+                        <span class="font-semibold tabular-nums text-ink">Rp {{ number_format($pipelineValue, 0, ',', '.') }}</span>
                     </p>
-                    <p class="gpa-body font-bold text-success-deep text-xs sm:text-sm leading-tight">
-                        @if ($targetKg > 0)
-                            {{ number_format($harvestPercent, 1, ',', '') }}% kuota alokasi bulanan terpenuhi
-                        @else
-                            Total pembelian komoditas bulan ini
-                        @endif
-                    </p>
-                </div>
-            </article>
+                </x-slot:footer>
+            </x-gpa.kpi-card>
 
-            <article class="gpa-card flex flex-col justify-between gap-3 p-3 sm:gap-4 sm:p-5 xl:p-6">
-                <div class="flex flex-col gap-1">
-                    <div class="flex items-start justify-between gap-1.5">
-                        <h2 class="gpa-micro text-ink-body line-clamp-2 leading-tight">Kepatuhan SLA &amp; Mutu Cold-Chain
-                        </h2>
-                        <x-gpa.icon name="shield" class="h-4 w-4 shrink-0 text-success-deep" />
-                    </div>
-                    <p class="gpa-figure pt-1 text-success-deep text-base sm:text-[1.75rem] leading-tight">100%</p>
-                    <p class="gpa-body text-ink-body text-xs sm:text-sm leading-tight">On-Time In-Full Delivery</p>
-                </div>
-            </article>
+            <x-gpa.kpi-card :label="$isContractClient ? 'Kuota Panen' : 'Serapan Panen'" icon="leaf">
+                <x-slot:figure>
+                    <span class="tabular-nums">{{ number_format($totalKgHarvest, 0, ',', '.') }}</span>
+                    <span class="text-sm font-semibold text-ink-body sm:text-base">kg</span>
+                </x-slot:figure>
+                <x-slot:description>
+                    @if ($targetKg > 0)
+                        Dari total kuota {{ number_format($targetKg, 0, ',', '.') }} kg bulan ini.
+                    @else
+                        Komoditas diterima bulan ini (tanpa kuota kontrak).
+                    @endif
+                </x-slot:description>
+                @if ($targetKg > 0)
+                    <x-slot:progress>
+                        <x-gpa.kpi-progress :percent="$harvestPercent" caption="Persentase kuota teralokasi" />
+                    </x-slot:progress>
+                @else
+                    <x-slot:footer>
+                        <p class="text-[11px] leading-4 text-ink-subtle">Klien reguler — tanpa alokasi kuota panen.</p>
+                    </x-slot:footer>
+                @endif
+            </x-gpa.kpi-card>
+
+            <x-gpa.kpi-card label="On-Time In-Full (OTIF)" icon="check-circle" :accent="$otifPercent !== null && $otifPercent >= 95">
+                <x-slot:figure>
+                    {{ $formatPercent($otifPercent) }}
+                </x-slot:figure>
+                <x-slot:description>
+                    @if ($otifSampleCount > 0)
+                        Dari {{ $otifSampleCount }} pengiriman selesai bulan ini.
+                    @else
+                        Belum ada pengiriman selesai bulan ini.
+                    @endif
+                </x-slot:description>
+                <x-slot:footer>
+                    <p class="text-[11px] leading-4 text-ink-subtle">Tiba pada/sebelum jadwal &amp; tanpa retur.</p>
+                </x-slot:footer>
+            </x-gpa.kpi-card>
         </section>
 
         {{-- ---------------------------------------------------------------- --}}
@@ -489,34 +483,36 @@
         {{-- ---------------------------------------------------------------- --}}
         @if ($latestInvoice)
             <section id="dokumen"
-                class="flex flex-col gap-4 rounded-r-xl border-l-4 border-warning bg-warning-wash p-4 sm:flex-row sm:items-center sm:justify-between">
-                <div class="flex min-w-0 items-start gap-3">
-                    <span class="mt-0.5 h-[18px] w-1 shrink-0 bg-warning" aria-hidden="true"></span>
-                    <div class="flex min-w-0 flex-col gap-0.5">
-                        <div class="flex flex-wrap items-center gap-2">
-                            <h2 class="text-sm font-bold leading-5 text-warning-deep">
-                                Tagihan {{ $latestInvoice->invoice_number }} Menunggu Pembayaran
-                            </h2>
-                            <span class="rounded bg-warning px-2 py-0.5 gpa-micro-bold text-warning-soft">
-                                {{ $latestInvoice->due_date ? 'Jatuh Tempo: ' . $latestInvoice->due_date->format('d M Y') : 'Jatuh Tempo: TOP 30 Hari' }}
-                            </span>
-                        </div>
-                        <p class="gpa-body text-ink-body">
-                            Total kewajiban tempo: Rp {{ number_format((float) $latestInvoice->grand_total, 0, ',', '.') }}
-                            dengan netto timbangan sah.
-                        </p>
+                class="grid gap-4 rounded-xl border border-warning/30 bg-warning-wash p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:px-5">
+                <div class="flex min-w-0 items-center gap-3">
+                    <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-warning/15 text-warning-deep">
+                        <x-gpa.icon name="invoice" class="h-5 w-5" />
+                    </span>
+                    <div class="min-w-0">
+                        <p class="gpa-micro-bold uppercase tracking-wide text-warning-deep">Tagihan Menunggu Pembayaran</p>
+                        <h2 class="mt-0.5 truncate text-sm font-bold leading-5 text-ink">
+                            {{ $latestInvoice->invoice_number }}
+                        </h2>
                     </div>
                 </div>
-                <div class="flex shrink-0 flex-wrap items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2 border-t border-warning/20 pt-3 sm:border-t-0 sm:pt-0">
+                    <div class="mr-auto text-left sm:px-4 sm:text-right">
+                        <p class="gpa-micro text-ink-body">
+                            {{ $latestInvoice->due_date ? 'Jatuh tempo ' . $latestInvoice->due_date->format('d M Y') : 'Jatuh tempo 30 hari' }}
+                        </p>
+                        <p class="mt-0.5 text-sm font-bold leading-5 text-ink">
+                            Rp {{ number_format((float) $latestInvoice->grand_total, 0, ',', '.') }}
+                        </p>
+                    </div>
                     <a href="{{ route('klien.dokumen') }}"
-                        class="inline-flex items-center gap-1.5 rounded-lg bg-surface-pill px-3 py-1.5 transition-colors hover:bg-surface-disabled hover:text-ink">
-                        <x-gpa.icon name="invoice" class="h-2.5 w-2.5" />
-                        <span class="font-sans text-xs font-semibold">Unduh Faktur PDF</span>
+                        class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-line-board bg-surface px-3 text-xs font-semibold text-ink transition-colors hover:bg-surface-muted">
+                        <x-gpa.icon name="download" class="h-3.5 w-3.5" />
+                        <span>Faktur PDF</span>
                     </a>
                     <a href="{{ route('klien.bukti-pembayaran') }}"
-                        class="inline-flex items-center gap-1.5 rounded-lg bg-ink px-3.5 py-1.5 shadow-sub transition-colors hover:bg-brand-deep">
-                        <x-gpa.icon name="upload" class="h-3 w-3.5 text-white" />
-                        <span class="font-sans text-xs font-bold text-white">Unggah Bukti Transfer</span>
+                        class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-ink px-3 text-xs font-bold text-white transition-colors hover:bg-brand-deep">
+                        <x-gpa.icon name="upload" class="h-3.5 w-3.5" />
+                        <span>Unggah Bukti</span>
                     </a>
                 </div>
             </section>
@@ -665,12 +661,9 @@
                 class="flex flex-col gap-3 border-b border-line-soft p-5 lg:flex-row lg:items-center lg:justify-between lg:p-6">
                 <div class="flex min-w-0 flex-col gap-1">
                     <h2 class="gpa-section-title text-ink">Daftar Pesanan Berjalan</h2>
-                    <p class="gpa-body text-ink-body">
-                        Monitoring status pemenuhan komoditas secara real-time dari ladang panen ke dock Anda.
-                    </p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
-                    <label for="filter-status" class="gpa-micro text-ink-body">Filter Status:</label>
+                    <label for="filter-status" class="gpa-micro text-ink-body">Status:</label>
                     <select id="filter-status" x-model="statusFilter"
                         class="gpa-control h-auto w-auto min-w-[13rem] rounded-lg border-line-soft bg-canvas py-1.5 pr-8 text-xs">
                         <template x-for="option in statusOptions(@js($ordersTable))" :key="option.value">
@@ -681,74 +674,53 @@
             </div>
 
             <div class="hidden md:block gpa-scroll-x">
-                <table class="w-full border-collapse">
+                <table class="w-full table-fixed border-collapse">
                     <caption class="sr-only">Daftar pesanan berjalan beserta status pemenuhan komoditas</caption>
                     <thead>
                         <tr class="border-b border-line-soft bg-surface-shell">
-                            <th scope="col" class="px-4 py-3.5 text-left gpa-micro-bold text-ink-body">No PO / Order</th>
-                            <th scope="col" class="px-4 py-3 text-left gpa-micro-bold text-ink-body">Tanggal PO</th>
-                            <th scope="col" class="px-4 py-3 text-left gpa-micro-bold text-ink-body">Rincian Komoditas &amp;
-                                Estimasi</th>
-                            <th scope="col" class="px-4 py-3 text-left gpa-micro-bold text-ink-body">Berat Riil</th>
-                            <th scope="col" class="px-4 py-3 text-left gpa-micro-bold text-ink-body">Supir &amp; No SJ</th>
-                            <th scope="col" class="px-4 py-3 text-left gpa-micro-bold text-ink-body">Status Pesanan</th>
-                            <th scope="col" class="px-4 py-3 text-right gpa-micro-bold text-ink-body">Aksi</th>
+                            <th scope="col" class="w-[17%] px-4 py-3 align-middle text-left gpa-micro-bold text-ink-body">No. PO</th>
+                            <th scope="col" class="w-[12%] px-4 py-3 align-middle text-left gpa-micro-bold text-ink-body">Tanggal</th>
+                            <th scope="col" class="w-[23%] px-4 py-3 align-middle text-left gpa-micro-bold text-ink-body">Komoditas</th>
+                            <th scope="col" class="w-[12%] px-4 py-3 align-middle text-left gpa-micro-bold text-ink-body">Berat</th>
+                            <th scope="col" class="w-[16%] px-4 py-3 align-middle text-left gpa-micro-bold text-ink-body">Armada</th>
+                            <th scope="col" class="w-[12%] px-4 py-3 align-middle text-left gpa-micro-bold text-ink-body">Status</th>
+                            <th scope="col" class="w-[8%] px-4 py-3 align-middle text-right gpa-micro-bold text-ink-body">Aksi</th>
                         </tr>
                     </thead>
                     <tbody>
                         <template x-for="order in filteredOrders(@js($ordersTable))" :key="order.po">
-                            <tr class="border-b border-line-soft/60 align-top">
-                                <td class="px-4 py-4 text-sm font-bold leading-5 text-ink">
+                            <tr class="border-b border-line-soft/60 align-middle">
+                                <td class="align-middle whitespace-nowrap px-4 py-4 text-sm font-bold leading-5 text-ink">
                                     <span x-text="order.po"></span>
                                 </td>
-                                <td class="px-4 py-4 gpa-meta text-ink-body"><span x-text="order.date"></span></td>
-                                <td class="px-4 py-3.5">
-                                    <p class="text-sm font-medium leading-5 text-ink"><span
-                                            x-text="order.commodities"></span></p>
-                                    <p class="gpa-body text-ink-body"><span x-text="order.packaging"></span></p>
+                                <td class="align-middle whitespace-nowrap px-4 py-4 gpa-meta text-ink-body"><span x-text="order.date"></span></td>
+                                <td class="align-middle px-4 py-3.5">
+                                    <p class="truncate text-sm font-medium leading-5 text-ink" :title="order.commodities">
+                                        <span x-text="order.commodities"></span>
+                                    </p>
                                 </td>
-                                <td class="px-4 py-4">
+                                <td class="align-middle px-4 py-4">
                                     <template x-if="order.weight">
-                                        <div class="flex flex-col">
-                                            <p class="text-sm font-bold leading-5 text-ink">
-                                                <span x-text="order.weight"></span>
-                                                <template x-if="order.weight_note">
-                                                    <span class="font-normal text-ink-body"
-                                                        x-text="order.weight_note"></span>
-                                                </template>
-                                            </p>
-                                            <p class="gpa-micro text-success-deep"><span x-text="order.scale_note"></span>
-                                            </p>
-                                        </div>
-                                    </template>
-                                    <template x-if="! order.weight && order.weight_note">
-                                        <span class="rounded bg-surface-pill px-2 py-0.5 gpa-micro text-ink-body"
-                                            x-text="order.weight_note"></span>
+                                        <p class="text-sm font-bold leading-5 text-ink" x-text="order.weight"></p>
                                     </template>
                                 </td>
-                                <td class="px-4 py-3.5">
+                                <td class="align-middle px-4 py-3.5">
                                     <template x-if="order.driver">
                                         <div class="flex flex-col">
                                             <p class="gpa-body font-medium text-ink"><span x-text="order.driver"></span></p>
                                             <template x-if="order.sj">
                                                 <p
-                                                    class="text-[9px] font-bold uppercase leading-3 tracking-[0.12em] text-ink-body">
+                                                    class="mt-0.5 text-[10px] leading-4 text-ink-body">
                                                     <span x-text="order.sj"></span>
-                                                </p>
-                                            </template>
-                                            <template x-if="order.driver_note">
-                                                <p class="gpa-micro font-semibold uppercase leading-3 text-ink-quiet">
-                                                    <span x-text="order.driver_note"></span>
                                                 </p>
                                             </template>
                                         </div>
                                     </template>
                                     <template x-if="! order.driver">
-                                        <p class="gpa-body italic text-ink-body"><span x-text="order.driver_note"></span>
-                                        </p>
+                                        <p class="gpa-body text-ink-body">Belum ditugaskan</p>
                                     </template>
                                 </td>
-                                <td class="px-4 py-4">
+                                <td class="align-middle px-4 py-4">
                                     <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 gpa-micro-bold"
                                         :class="{
                                                 'bg-accent text-ink ring-1 ring-inset ring-accent-edge': order.status_tone === 'accent',
@@ -763,12 +735,11 @@
                                         <span x-text="order.status"></span>
                                     </span>
                                 </td>
-                                <td class="px-4 py-3.5">
+                                <td class="align-middle px-4 py-3.5">
                                     <div class="flex flex-col items-end gap-1">
                                         <a :href="order.url || '{{ route('klien.pesanan.index') }}'"
                                             class="rounded bg-ink px-2.5 py-1 gpa-micro-bold text-white transition-colors hover:bg-brand-deep">
-                                            Detail PO
-                                        </a>
+                                            Detail</a>
                                     </div>
                                 </td>
                             </tr>
@@ -802,7 +773,6 @@
 
                         <div class="min-w-0">
                             <p class="text-xs font-semibold leading-4 text-ink" x-text="order.commodities"></p>
-                            <p class="mt-0.5 gpa-micro text-ink-body" x-text="order.packaging"></p>
                         </div>
 
                         <div class="grid grid-cols-2 gap-x-3 gap-y-2 border-t border-line-faint pt-2 text-[10px]">
@@ -821,14 +791,12 @@
                                 <template x-if="! order.weight && order.weight_note">
                                     <span class="text-ink-body" x-text="order.weight_note"></span>
                                 </template>
-                                <span class="gpa-micro text-success-deep" x-text="order.scale_note"></span>
                             </div>
                             <div class="col-span-2 flex flex-col gap-0.5">
-                                <span class="text-ink-quiet">Supir &amp; No. SJ</span>
+                                <span class="text-ink-quiet">Armada</span>
                                 <template x-if="order.driver">
                                     <span class="font-medium text-ink">
                                         <span x-text="order.driver"></span>
-                                        <span class="font-normal text-ink-body" x-text="order.driver_note"></span>
                                     </span>
                                 </template>
                                 <template x-if="! order.driver">

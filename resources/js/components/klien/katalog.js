@@ -5,6 +5,9 @@ const rupiah = new Intl.NumberFormat('id-ID', {
     currency: 'IDR',
     maximumFractionDigits: 0,
 });
+const number = new Intl.NumberFormat('id-ID', {
+    maximumFractionDigits: 0,
+});
 
 export default function clientCatalog(items = []) {
     return {
@@ -41,6 +44,10 @@ export default function clientCatalog(items = []) {
 
         money(value) {
             return rupiah.format(value);
+        },
+
+        numberFormat(value) {
+            return number.format(value ?? 0);
         },
 
         find(key) {
@@ -287,15 +294,13 @@ export default function clientCatalog(items = []) {
                 line.qty = combined;
                 line.total = line.qty * item.price;
             } else {
-                const pkg = item.packaging || 'Krat Plastik Higienis 10 kg';
-                const orig = item.origin || 'Lembang';
+                const pkg = item.packaging || 'Krat Plastik 10 kg';
                 this.draft.push({
                     key: String(item.key),
                     id: item.id,
                     sku: item.sku || item.code || `SKU-${item.id}`,
                     grade: item.grade || 'Grade A',
                     name: item.name,
-                    packaging: `${pkg} • Origin: ${orig}`,
                     cold_chain: item.cold_chain || '2-6°C',
                     price: item.price,
                     qty,
